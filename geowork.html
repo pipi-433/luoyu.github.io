@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>北京基础设施专题地图可视化</title>
+
+    <script type="module" src="https://js.arcgis.com/5.0/"></script>
+
+    <style>
+      :root {
+        --bg: #0b1320;
+        --panel: rgba(19, 31, 53, 0.88);
+        --panel-2: rgba(18, 24, 38, 0.92);
+        --text: #eaf2ff;
+        --muted: #aab7d6;
+        --line: rgba(255, 255, 255, 0.12);
+        --accent: #59b2ff;
+        --accent-2: #8ff3cf;
+        --shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+        --radius: 18px;
+        --header-h: 92px;
+        --footer-h: 138px;
+      }
+
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+        background: radial-gradient(circle at top left, #17315f, #08111d 46%, #050a14 100%);
+        color: var(--text);
+      }
+
+      body {
+        display: grid;
+        grid-template-rows: var(--header-h) 1fr var(--footer-h);
+        overflow: hidden;
+      }
+
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+        padding: 18px 28px;
+        border-bottom: 1px solid var(--line);
+        background: linear-gradient(90deg, rgba(11, 19, 32, 0.94), rgba(22, 39, 67, 0.92));
+        backdrop-filter: blur(8px);
+      }
+
+      .header-left h1 {
+        margin: 0 0 6px 0;
+        font-size: 26px;
+        letter-spacing: 1px;
+      }
+
+      .header-left p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 14px;
+      }
+
+      .header-badges {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+      }
+
+      .badge {
+        border: 1px solid rgba(143, 243, 207, 0.22);
+        background: rgba(143, 243, 207, 0.08);
+        color: #dffef3;
+        padding: 8px 12px;
+        border-radius: 999px;
+        font-size: 13px;
+      }
+
+      main {
+        position: relative;
+        min-height: 0;
+        padding: 16px;
+      }
+
+      .map-shell {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        border-radius: 24px;
+        overflow: hidden;
+        box-shadow: var(--shadow);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+      }
+
+      arcgis-map {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+
+      .map-tip {
+        position: absolute;
+        left: 18px;
+        top: 18px;
+        z-index: 10;
+        width: 320px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: 14px 16px;
+        backdrop-filter: blur(10px);
+        box-shadow: var(--shadow);
+      }
+
+      .map-tip h2 {
+        margin: 0 0 10px 0;
+        font-size: 18px;
+      }
+
+      .map-tip p {
+        margin: 0;
+        line-height: 1.7;
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      footer {
+        display: grid;
+        grid-template-columns: 1.1fr 0.9fr;
+        gap: 16px;
+        padding: 14px 16px 18px;
+        border-top: 1px solid var(--line);
+        background: linear-gradient(180deg, rgba(10, 16, 28, 0.95), rgba(9, 13, 22, 0.98));
+      }
+
+      .footer-card {
+        background: var(--panel-2);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: 14px 18px;
+        min-height: 0;
+      }
+
+      .footer-card h3 {
+        margin: 0 0 10px 0;
+        font-size: 16px;
+      }
+
+      .footer-card p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.7;
+      }
+
+      .basemap-buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 12px;
+      }
+
+      .basemap-btn {
+        appearance: none;
+        border: 1px solid rgba(89, 178, 255, 0.28);
+        background: rgba(89, 178, 255, 0.08);
+        color: var(--text);
+        border-radius: 999px;
+        padding: 9px 14px;
+        cursor: pointer;
+        transition: 0.2s ease;
+        font-size: 13px;
+      }
+
+      .basemap-btn:hover,
+      .basemap-btn.active {
+        background: linear-gradient(90deg, rgba(89,178,255,0.22), rgba(143,243,207,0.22));
+        transform: translateY(-1px);
+      }
+
+      .status-list {
+        display: grid;
+        gap: 8px;
+        margin-top: 10px;
+      }
+
+      .status-item {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 8px 10px;
+        background: rgba(255,255,255,0.04);
+        border-radius: 12px;
+        font-size: 13px;
+      }
+
+      .status-item span:first-child { color: var(--muted); }
+      .status-item span:last-child { font-weight: 600; }
+
+      @media (max-width: 980px) {
+        body { grid-template-rows: auto 1fr auto; }
+        header { flex-direction: column; align-items: flex-start; }
+        footer { grid-template-columns: 1fr; }
+        .map-tip { width: min(320px, calc(100% - 36px)); }
+      }
+    </style>
+  </head>
+
+  <body>
+    <header>
+      <div class="header-left">
+        <h1>北京基础设施专题地图可视化</h1>
+        <p>满足作业要求：页眉、地图区域、底图库区域，并包含比例尺、图例、搜索框、图层列表。</p>
+      </div>
+      <div class="header-badges">
+        <div class="badge">ArcGIS Maps SDK for JavaScript 5.0</div>
+        <div class="badge">Web Components</div>
+        <div class="badge">支持 GitHub Pages / Gitee Pages 部署</div>
+      </div>
+    </header>
+
+    <main>
+      <div class="map-shell">
+        <arcgis-map id="viewDiv" basemap="streets-vector" center="116.40,39.90" zoom="10">
+          <arcgis-zoom slot="top-left"></arcgis-zoom>
+          <arcgis-layer-list slot="top-left"></arcgis-layer-list>
+          <arcgis-search id="searchWidget" slot="top-right" all-placeholder="搜索地点或图层要素" include-default-sources-disabled></arcgis-search>
+          <arcgis-legend slot="bottom-left"></arcgis-legend>
+          <arcgis-scale-bar slot="bottom-right" unit="metric"></arcgis-scale-bar>
+        </arcgis-map>
+      </div>
+    </main>
+
+    <footer>
+      <section class="footer-card">
+        <h3>底图库区域</h3>
+        <div class="basemap-buttons">
+          <button class="basemap-btn active" data-basemap="streets-vector">街道底图</button>
+          <button class="basemap-btn" data-basemap="topo-vector">地形底图</button>
+          <button class="basemap-btn" data-basemap="satellite">影像底图</button>
+          <button class="basemap-btn" data-basemap="hybrid">影像注记</button>
+          <button class="basemap-btn" data-basemap="gray-vector">浅灰底图</button>
+          <button class="basemap-btn" data-basemap="dark-gray-vector">深灰底图</button>
+        </div>
+      </section>
+
+      <section class="footer-card">
+        <h3>系统状态</h3>
+        <div class="status-list">
+          <div class="status-item"><span>当前底图</span><span id="currentBasemapText">streets-vector</span></div>
+          <div class="status-item"><span>专题图层</span><span id="layerTitleText">加载中</span></div>
+          <div class="status-item"><span>搜索字段</span><span id="searchFieldText">自动识别</span></div>
+        </div>
+      </section>
+    </footer>
+
+    <script type="module">
+      const FeatureLayer = await $arcgis.import("@arcgis/core/layers/FeatureLayer.js");
+
+      const THEMATIC_LAYER_URL = "https://www.geosceneonline.cn/server/rest/services/Hosted/北京市公共服务设施分布与可达性分析_查看/FeatureServer/0";
+
+      const mapEl = document.querySelector("#viewDiv");
+      const searchEl = document.querySelector("#searchWidget");
+      const currentBasemapText = document.querySelector("#currentBasemapText");
+      const layerTitleText = document.querySelector("#layerTitleText");
+      const searchFieldText = document.querySelector("#searchFieldText");
+      const basemapButtons = document.querySelectorAll(".basemap-btn");
+
+      const thematicLayer = new FeatureLayer({
+        url: THEMATIC_LAYER_URL,
+        title: "专题图层",
+        outFields: ["*"],
+        popupEnabled: true,
+        popupTemplate: {
+          title: "专题图层信息",
+          content: [{ type: "fields" }]
+        }
+      });
+
+      await mapEl.componentOnReady();
+      mapEl.map.add(thematicLayer);
+
+      await thematicLayer.load();
+      layerTitleText.textContent = thematicLayer.title || "专题图层";
+
+      const stringFields = (thematicLayer.fields || []).filter((field) => field.type === "string");
+      const preferredFieldNames = ["NAME", "名称", "STATE_NAME", "市", "区县", "县区", "街道", "乡镇"];
+      const matchedField = preferredFieldNames.find((name) => stringFields.some((field) => field.name === name));
+      const firstStringField = stringFields[0]?.name;
+      const objectIdField = thematicLayer.objectIdField;
+      const displayField = matchedField || thematicLayer.displayField || firstStringField || objectIdField;
+      const searchFields = displayField ? [displayField] : [];
+
+      await searchEl.componentOnReady();
+      searchEl.sources = searchFields.length ? [
+        {
+          layer: thematicLayer,
+          searchFields,
+          displayField,
+          exactMatch: false,
+          outFields: ["*"],
+          name: "专题图层检索",
+          placeholder: `输入${displayField}进行搜索`,
+          zoomScale: 50000
+        }
+      ] : [];
+      searchFieldText.textContent = searchFields.length ? searchFields.join(", ") : "未识别";
+
+      basemapButtons.forEach((button) => {
+        button.addEventListener("click", () => {
+          const basemap = button.dataset.basemap;
+          mapEl.basemap = basemap;
+          if (currentBasemapText) currentBasemapText.textContent = basemap;
+          basemapButtons.forEach((btn) => btn.classList.remove("active"));
+          button.classList.add("active");
+        });
+      });
+    </script>
+  </body>
+</html>
